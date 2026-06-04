@@ -89,6 +89,8 @@ input[type="file"]::file-selector-button {
   align-items: center;
   gap: 12px;
   width: 100%;
+  height: 68px;
+  flex: 0 0 68px;
   padding: 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -659,6 +661,10 @@ button:disabled {
   width: 72px;
   color: rgba(255, 255, 255, 0.3);
   font-size: 12px;
+}
+
+.previewActions button:not(:disabled) {
+  color: #fff;
 }
 
 .recordBadge {
