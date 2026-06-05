@@ -41,6 +41,7 @@ type Settings = {
   height: number;
   iconHeight: number;
   gravity: number;
+  scatter: number;
   friction: number;
   restitution: number;
   duration: number;
@@ -53,11 +54,27 @@ type Settings = {
   shadowOpacity: number;
 };
 
+type AspectPreset = {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  canvasWidth: number;
+  canvasHeight: number;
+};
+
+type Language = "zh" | "en";
+type EffectMode = "gravity" | "gather";
+
+const CANVAS_MIN_SIZE = 1;
+const CANVAS_MAX_SIZE = 3840;
+
 const DEFAULT_SETTINGS: Settings = {
   width: 1500,
   height: 2000,
   iconHeight: 128,
   gravity: 1,
+  scatter: 0.55,
   friction: 0.45,
   restitution: 0.12,
   duration: 8,
@@ -69,6 +86,165 @@ const DEFAULT_SETTINGS: Settings = {
   shadowColor: "#000000",
   shadowOpacity: 5,
 };
+
+const ASPECT_PRESETS: AspectPreset[] = [
+  { id: "1:1", label: "1:1", width: 1, height: 1, canvasWidth: 1024, canvasHeight: 1024 },
+  { id: "1:2", label: "1:2", width: 1, height: 2, canvasWidth: 1200, canvasHeight: 2400 },
+  { id: "2:1", label: "2:1", width: 2, height: 1, canvasWidth: 2400, canvasHeight: 1200 },
+  { id: "2:3", label: "2:3", width: 2, height: 3, canvasWidth: 1200, canvasHeight: 1800 },
+  { id: "3:2", label: "3:2", width: 3, height: 2, canvasWidth: 1800, canvasHeight: 1200 },
+  { id: "3:4", label: "3:4", width: 3, height: 4, canvasWidth: 1500, canvasHeight: 2000 },
+  { id: "4:3", label: "4:3", width: 4, height: 3, canvasWidth: 2000, canvasHeight: 1500 },
+  { id: "9:16", label: "9:16", width: 9, height: 16, canvasWidth: 1440, canvasHeight: 2560 },
+  { id: "16:9", label: "16:9", width: 16, height: 9, canvasWidth: 2560, canvasHeight: 1440 },
+];
+
+const EFFECT_MODES: EffectMode[] = ["gravity", "gather"];
+
+const TRANSLATIONS = {
+  zh: {
+    tagline: "模拟重力动态展示工具",
+    uploadImages: "上传图片",
+    uploadImageTitle: "上传图标图片",
+    uploadedCount: "已上传({count})",
+    emptyAssets: "还没有上传图标",
+    clear: "清空",
+    canvas: "画布",
+    size: "尺寸",
+    lockAspect: "锁定比例",
+    background: "背景",
+    fillColor: "填充颜色",
+    uploadBackground: "上传背景图",
+    foreground: "前景",
+    uploadForeground: "上传前景图",
+    iconHeightTitle: "元素尺寸(高度)，宽度自动",
+    durationTitle: "动画时长",
+    fpsTitle: "帧率",
+    shadow: "投影",
+    enableShadow: "启用投影",
+    animation: "动画",
+    animationEffect: "动画效果",
+    gravityEffect: "重力效果",
+    gatherEffect: "中心聚合",
+    gravity: "重力",
+    gatherEntry: "入场",
+    scatter: "散开",
+    friction: "摩擦",
+    restitution: "弹性",
+    start: "开始生成",
+    reset: "重置",
+    preview: "预览",
+    exportPng: "导出图片",
+    exportVideo: "导出视频",
+    remove: "移除",
+    language: "语言",
+    statusInitial: "上传图标后开始生成。",
+    duplicateOnly: "这些图标已经上传过，未重复添加。",
+    addedIcons: "新增 {count} 个图标。",
+    addedIconsWithDuplicates: "新增 {count} 个图标，已跳过 {duplicates} 个重复图标。",
+    backgroundImageSet: "已设置背景图：{name}",
+    backgroundColorSet: "已设置背景色：{color}",
+    overlaySet: "已设置前景图：{name}",
+    uploadRequired: "请先上传至少一个图标。",
+    resetDone: "已重置画面。",
+    clearIconsDone: "已清空全部图标。",
+    clearBackgroundDone: "已清除背景图，恢复纯色背景。",
+    clearOverlayDone: "已清除前景图。",
+    aspectChanged: "已切换画布比例：{ratio}",
+    effectChanged: "已切换动画效果：{effect}",
+    simulationStarted: "正在从画布外向上抛出，随后自由落体堆叠。",
+    gatherStarted: "正在从四周聚合到画布中心。",
+    imageLoadError: "无法加载图片：{name}",
+    defaultBackgroundRestored: "已恢复默认背景色。",
+    removedIcon: "已移除图标：{name}",
+    pngExported: "PNG 已导出。",
+    preparingExport: "正在准备离线导出。",
+    localFfmpegFallback: "本地 ffmpeg 不可用，改用浏览器合成。",
+    videoExported: "视频已导出为 MP4。",
+    videoExportFailed: "视频导出失败。",
+    connectingFfmpeg: "正在连接本地 ffmpeg。",
+    frameWriteFailed: "本地 ffmpeg 帧写入失败。",
+    sendingFrames: "正在发送视频帧：{percent}%",
+    nativeComposing: "本地 ffmpeg 正在合成 MP4。",
+    preparingFrames: "正在准备逐帧生成。",
+    loadingEncoder: "正在加载 MP4 合成器，首次导出会稍慢。",
+    generatingFrames: "正在逐帧生成视频画面。",
+    generatingProgress: "正在逐帧生成：{percent}%",
+    composingMp4: "正在合成 MP4。",
+    frameGenerationFailed: "无法生成视频帧。",
+  },
+  en: {
+    tagline: "Gravity motion showcase tool",
+    uploadImages: "Upload Images",
+    uploadImageTitle: "Upload icon images",
+    uploadedCount: "Uploaded ({count})",
+    emptyAssets: "No icons uploaded",
+    clear: "Clear",
+    canvas: "Canvas",
+    size: "Size",
+    lockAspect: "Lock aspect ratio",
+    background: "Background",
+    fillColor: "Fill color",
+    uploadBackground: "Upload background",
+    foreground: "Foreground",
+    uploadForeground: "Upload foreground",
+    iconHeightTitle: "Element size (height), width auto",
+    durationTitle: "Animation duration",
+    fpsTitle: "Frame rate",
+    shadow: "Shadow",
+    enableShadow: "Enable shadow",
+    animation: "Animation",
+    animationEffect: "Animation effect",
+    gravityEffect: "Gravity",
+    gatherEffect: "Center Gather",
+    gravity: "Gravity",
+    gatherEntry: "Entry",
+    scatter: "Scatter",
+    friction: "Friction",
+    restitution: "Bounce",
+    start: "Generate",
+    reset: "Reset",
+    preview: "Preview",
+    exportPng: "Export Image",
+    exportVideo: "Export Video",
+    remove: "Remove",
+    language: "Language",
+    statusInitial: "Upload icons to start generating.",
+    duplicateOnly: "These icons are already uploaded.",
+    addedIcons: "Added {count} icons.",
+    addedIconsWithDuplicates: "Added {count} icons, skipped {duplicates} duplicates.",
+    backgroundImageSet: "Background image set: {name}",
+    backgroundColorSet: "Background color set: {color}",
+    overlaySet: "Foreground image set: {name}",
+    uploadRequired: "Upload at least one icon first.",
+    resetDone: "Canvas reset.",
+    clearIconsDone: "All icons cleared.",
+    clearBackgroundDone: "Background image cleared and color restored.",
+    clearOverlayDone: "Foreground image cleared.",
+    aspectChanged: "Canvas ratio changed: {ratio}",
+    effectChanged: "Animation effect changed: {effect}",
+    simulationStarted: "Launching icons upward, then falling and stacking.",
+    gatherStarted: "Gathering icons into the center.",
+    imageLoadError: "Unable to load image: {name}",
+    defaultBackgroundRestored: "Default background restored.",
+    removedIcon: "Removed icon: {name}",
+    pngExported: "PNG exported.",
+    preparingExport: "Preparing offline export.",
+    localFfmpegFallback: "Local ffmpeg unavailable, using browser export.",
+    videoExported: "Video exported as MP4.",
+    videoExportFailed: "Video export failed.",
+    connectingFfmpeg: "Connecting to local ffmpeg.",
+    frameWriteFailed: "Failed to write frame to local ffmpeg.",
+    sendingFrames: "Sending video frames: {percent}%",
+    nativeComposing: "Local ffmpeg is composing MP4.",
+    preparingFrames: "Preparing frame generation.",
+    loadingEncoder: "Loading MP4 encoder. First export may take longer.",
+    generatingFrames: "Generating video frames.",
+    generatingProgress: "Generating frames: {percent}%",
+    composingMp4: "Composing MP4.",
+    frameGenerationFailed: "Unable to generate video frame.",
+  },
+} as const;
 
 const app = document.querySelector<HTMLDivElement>("#app");
 
@@ -83,44 +259,60 @@ app.innerHTML = `
         <span class="brandMark"></span>
         <div>
           <h1>ImgShow</h1>
-          <p>模拟重力动态展示工具</p>
+          <p data-i18n="tagline">模拟重力动态展示工具</p>
         </div>
       </div>
 
       <section class="panelSection iconSection">
         <div class="sectionTitleRow">
-          <h2>上传图片</h2>
-          <label class="iconAddButton" title="上传图标图片">
+          <h2 data-i18n="uploadImages">上传图片</h2>
+          <label class="iconAddButton" title="上传图标图片" aria-label="上传图标图片" data-i18n-title="uploadImageTitle" data-i18n-aria-label="uploadImageTitle">
             <span>+</span>
-            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple />
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple title="上传图标图片" aria-label="上传图标图片" data-i18n-title="uploadImageTitle" data-i18n-aria-label="uploadImageTitle" />
           </label>
         </div>
         <div class="assetPanel">
           <div class="assetTools">
             <div id="assetCount" class="assetCount">已上传(0)</div>
-            <button id="clearIconsButton" type="button">清空</button>
+            <button id="clearIconsButton" type="button" data-i18n="clear">清空</button>
           </div>
           <div id="assetList" class="assetList"><span>还没有上传图标</span></div>
         </div>
       </section>
 
-      <section class="panelSection controlGrid">
-        <h2>画布尺寸</h2>
-        <label class="compactInput"><span>w</span><input id="widthInput" type="number" min="320" max="3840" step="10" /></label>
-        <label class="compactInput"><span>h</span><input id="heightInput" type="number" min="320" max="3840" step="10" /></label>
+      <section class="panelSection canvasSection">
+        <div class="sectionTitleRow">
+          <h2 data-i18n="canvas">画布</h2>
+          <div class="sizePresetControl">
+            <button id="aspectRatioButton" class="sizePresetButton" type="button" aria-haspopup="menu" aria-expanded="false">尺寸</button>
+            <div id="aspectPresetMenu" class="sizePresetMenu" role="menu" hidden>
+              ${ASPECT_PRESETS.map((preset) => `<button type="button" role="menuitem" data-aspect-preset="${preset.id}">${preset.label}</button>`).join("")}
+            </div>
+          </div>
+        </div>
+        <div class="canvasDimensionRow">
+          <label class="compactInput"><span>w</span><input id="widthInput" type="number" min="1" max="3840" step="10" /></label>
+          <button id="aspectLockButton" class="aspectLockButton" type="button" title="锁定比例" aria-label="锁定比例" aria-pressed="false" data-i18n-title="lockAspect" data-i18n-aria-label="lockAspect">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.07 0l2-2a5 5 0 0 0-7.07-7.07l-1.14 1.14" />
+              <path d="M14 11a5 5 0 0 0-7.07 0l-2 2a5 5 0 0 0 7.07 7.07l1.14-1.14" />
+            </svg>
+          </button>
+          <label class="compactInput"><span>h</span><input id="heightInput" type="number" min="1" max="3840" step="10" /></label>
+        </div>
       </section>
 
       <section class="panelSection">
         <div class="sectionTitleRow">
-          <h2>背景</h2>
+          <h2 data-i18n="background">背景</h2>
           <div class="miniActionGroup">
-            <label class="miniIconButton" title="填充颜色">
+            <label class="miniIconButton" title="填充颜色" aria-label="填充颜色" data-i18n-title="fillColor" data-i18n-aria-label="fillColor">
               <img alt="" src="${fillColorIconUrl}" />
-              <input id="backgroundInput" type="color" />
+              <input id="backgroundInput" type="color" title="填充颜色" aria-label="填充颜色" data-i18n-title="fillColor" data-i18n-aria-label="fillColor" />
             </label>
-            <label class="miniIconButton" title="上传背景图">
+            <label class="miniIconButton" title="上传背景图" aria-label="上传背景图" data-i18n-title="uploadBackground" data-i18n-aria-label="uploadBackground">
               <img alt="" src="${uploadImageIconUrl}" />
-              <input id="backgroundFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+              <input id="backgroundFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" title="上传背景图" aria-label="上传背景图" data-i18n-title="uploadBackground" data-i18n-aria-label="uploadBackground" />
             </label>
           </div>
         </div>
@@ -131,10 +323,10 @@ app.innerHTML = `
 
       <section class="panelSection">
         <div class="sectionTitleRow">
-          <h2>前景</h2>
-          <label class="miniIconButton" title="上传前景图">
+          <h2 data-i18n="foreground">前景</h2>
+          <label class="miniIconButton" title="上传前景图" aria-label="上传前景图" data-i18n-title="uploadForeground" data-i18n-aria-label="uploadForeground">
             <img alt="" src="${uploadImageIconUrl}" />
-            <input id="overlayFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+            <input id="overlayFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" title="上传前景图" aria-label="上传前景图" data-i18n-title="uploadForeground" data-i18n-aria-label="uploadForeground" />
           </label>
         </div>
         <div id="overlayPreview" class="layerPreview">
@@ -144,8 +336,8 @@ app.innerHTML = `
 
       <section class="panelSection">
         <div class="sectionTitleRow">
-          <h2>投影</h2>
-          <label class="checkIcon" title="启用投影"><input id="shadowInput" type="checkbox" /><span></span></label>
+          <h2 data-i18n="shadow">投影</h2>
+          <label class="checkIcon" title="启用投影" data-i18n-title="enableShadow"><input id="shadowInput" type="checkbox" /><span></span></label>
         </div>
         <div class="shadowGrid">
           <label class="compactInput"><span>X</span><input id="shadowXInput" type="number" min="-200" max="200" step="1" /></label>
@@ -156,22 +348,29 @@ app.innerHTML = `
       </section>
 
       <section class="panelSection">
-        <h2>动画</h2>
+        <h2 data-i18n="animation">动画</h2>
         <div class="animationMetrics">
-          <label class="compactInput"><img class="inputIcon" alt="" src="${iconSizeIconUrl}" /><input id="iconHeightInput" type="number" min="32" max="420" step="4" /></label>
-          <label class="compactInput"><img class="inputIcon" alt="" src="${videoDurationIconUrl}" /><input id="durationInput" type="number" min="2" max="30" step="1" /></label>
-          <label class="compactInput"><img class="inputIcon" alt="" src="${videoFpsIconUrl}" /><input id="fpsInput" type="number" min="12" max="60" step="1" /></label>
+          <label class="compactInput" title="元素尺寸(高度)，宽度自动" aria-label="元素尺寸(高度)，宽度自动" data-i18n-title="iconHeightTitle" data-i18n-aria-label="iconHeightTitle"><img class="inputIcon" alt="" src="${iconSizeIconUrl}" title="元素尺寸(高度)，宽度自动" data-i18n-title="iconHeightTitle" /><input id="iconHeightInput" type="number" min="32" max="420" step="4" title="元素尺寸(高度)，宽度自动" aria-label="元素尺寸(高度)，宽度自动" data-i18n-title="iconHeightTitle" data-i18n-aria-label="iconHeightTitle" /></label>
+          <label class="compactInput" title="动画时长" aria-label="动画时长" data-i18n-title="durationTitle" data-i18n-aria-label="durationTitle"><img class="inputIcon" alt="" src="${videoDurationIconUrl}" title="动画时长" data-i18n-title="durationTitle" /><input id="durationInput" type="number" min="2" max="30" step="1" title="动画时长" aria-label="动画时长" data-i18n-title="durationTitle" data-i18n-aria-label="durationTitle" /></label>
+          <label class="compactInput" title="帧率" aria-label="帧率" data-i18n-title="fpsTitle" data-i18n-aria-label="fpsTitle"><img class="inputIcon" alt="" src="${videoFpsIconUrl}" title="帧率" data-i18n-title="fpsTitle" /><input id="fpsInput" type="number" min="12" max="60" step="1" title="帧率" aria-label="帧率" data-i18n-title="fpsTitle" data-i18n-aria-label="fpsTitle" /></label>
         </div>
-        <div class="rangePanel">
-          <label>重力 <input id="gravityInput" type="range" min="0.2" max="2.4" step="0.05" /></label>
-          <label>摩擦 <input id="frictionInput" type="range" min="0" max="1" step="0.01" /></label>
-          <label>弹性 <input id="restitutionInput" type="range" min="0" max="0.8" step="0.01" /></label>
+        <div class="sizePresetControl effectSelectControl">
+          <button id="effectButton" class="sizePresetButton" type="button" aria-haspopup="menu" aria-expanded="false">重力效果</button>
+          <div id="effectMenu" class="sizePresetMenu effectMenu" role="menu" hidden>
+            ${EFFECT_MODES.map((mode) => `<button type="button" role="menuitem" data-effect-mode="${mode}" data-effect-label="${mode}">${mode}</button>`).join("")}
+          </div>
+        </div>
+        <div id="gravityRangePanel" class="rangePanel">
+          <label><span id="gravityRangeLabel" data-i18n="gravity">重力</span><input id="gravityInput" type="range" min="0.2" max="2.4" step="0.05" /></label>
+          <label id="scatterRangeLabel" class="gatherRangeOnly"><span data-i18n="scatter">散开</span><input id="scatterInput" type="range" min="0" max="1" step="0.01" /></label>
+          <label><span data-i18n="friction">摩擦</span><input id="frictionInput" type="range" min="0" max="1" step="0.01" /></label>
+          <label><span data-i18n="restitution">弹性</span><input id="restitutionInput" type="range" min="0" max="0.8" step="0.01" /></label>
         </div>
       </section>
 
       <section class="panelSection actions">
-        <button id="startButton" class="primary" type="button">开始生成</button>
-        <button id="resetButton" type="button">重置</button>
+        <button id="startButton" class="primary" type="button" data-i18n="start">开始生成</button>
+        <button id="resetButton" type="button" data-i18n="reset">重置</button>
       </section>
 
       <p id="status" class="status">上传图标后开始生成。</p>
@@ -180,13 +379,12 @@ app.innerHTML = `
     <section class="stageWrap">
       <div class="stageHeader">
         <div>
-          <strong>预览</strong>
+          <strong data-i18n="preview">预览</strong>
           <span id="canvasLabel">1500 x 2000</span>
         </div>
         <div class="previewActions">
-          <button id="snapshotButton" type="button">导出png</button>
-          <button id="videoButton" type="button">导出视频</button>
-          <div id="recordBadge" class="recordBadge">待机</div>
+          <button id="snapshotButton" type="button" data-i18n="exportPng">导出图片</button>
+          <button id="videoButton" type="button" data-i18n="exportVideo">导出视频</button>
         </div>
       </div>
       <div id="stage" class="stage">
@@ -213,16 +411,21 @@ const assetCount = getElement<HTMLDivElement>("assetCount");
 const backgroundPreview = getElement<HTMLDivElement>("backgroundPreview");
 const overlayPreview = getElement<HTMLDivElement>("overlayPreview");
 const statusNode = getElement<HTMLParagraphElement>("status");
-const recordBadge = getElement<HTMLDivElement>("recordBadge");
 const canvasLabel = getElement<HTMLElement>("canvasLabel");
 const stage = getElement<HTMLDivElement>("stage");
 const shadowColorText = getElement<HTMLSpanElement>("shadowColorText");
+const aspectPresetMenu = getElement<HTMLDivElement>("aspectPresetMenu");
+const effectMenu = getElement<HTMLDivElement>("effectMenu");
+const gravityRangePanel = getElement<HTMLDivElement>("gravityRangePanel");
+const gravityRangeLabel = getElement<HTMLSpanElement>("gravityRangeLabel");
+const scatterRangeLabel = getElement<HTMLLabelElement>("scatterRangeLabel");
 
 const controls = {
   width: getElement<HTMLInputElement>("widthInput"),
   height: getElement<HTMLInputElement>("heightInput"),
   iconHeight: getElement<HTMLInputElement>("iconHeightInput"),
   gravity: getElement<HTMLInputElement>("gravityInput"),
+  scatter: getElement<HTMLInputElement>("scatterInput"),
   friction: getElement<HTMLInputElement>("frictionInput"),
   restitution: getElement<HTMLInputElement>("restitutionInput"),
   duration: getElement<HTMLInputElement>("durationInput"),
@@ -237,6 +440,9 @@ const controls = {
 
 const buttons = {
   start: getElement<HTMLButtonElement>("startButton"),
+  aspectRatio: getElement<HTMLButtonElement>("aspectRatioButton"),
+  effect: getElement<HTMLButtonElement>("effectButton"),
+  aspectLock: getElement<HTMLButtonElement>("aspectLockButton"),
   reset: getElement<HTMLButtonElement>("resetButton"),
   snapshot: getElement<HTMLButtonElement>("snapshotButton"),
   video: getElement<HTMLButtonElement>("videoButton"),
@@ -261,8 +467,18 @@ let isRecording = false;
 let hasGeneratedPreview = false;
 let ffmpeg: FFmpeg | null = null;
 let ffmpegLoaded = false;
+let exportProgressPercent: number | null = null;
+let isAspectRatioLocked = true;
+let lockedAspectRatio = DEFAULT_SETTINGS.width / DEFAULT_SETTINGS.height;
+let selectedAspectPresetId = "3:4";
+let selectedEffectMode: EffectMode = "gravity";
+let gatherStartTime = 0;
+let gatherElapsedMs = 0;
+let gatherBurstApplied = false;
+let currentLanguage: Language = getSystemLanguage();
 
 syncControls();
+applyLanguage();
 drawAssetList();
 drawBackgroundPreview();
 drawOverlayPreview();
@@ -284,7 +500,7 @@ fileInput.addEventListener("change", async () => {
 
   if (!uniqueFiles.length) {
     fileInput.value = "";
-    setStatus("这些图标已经上传过，未重复添加。");
+    setStatus(t("duplicateOnly"));
     return;
   }
 
@@ -297,7 +513,11 @@ fileInput.addEventListener("change", async () => {
   fileInput.value = "";
 
   const duplicateCount = files.length - uniqueFiles.length;
-  setStatus(duplicateCount > 0 ? `新增 ${loadedAssets.length} 个图标，已跳过 ${duplicateCount} 个重复图标。` : `新增 ${loadedAssets.length} 个图标。`);
+  setStatus(
+    duplicateCount > 0
+      ? t("addedIconsWithDuplicates", { count: loadedAssets.length, duplicates: duplicateCount })
+      : t("addedIcons", { count: loadedAssets.length }),
+  );
 });
 
 backgroundFileInput.addEventListener("change", async () => {
@@ -312,7 +532,7 @@ backgroundFileInput.addEventListener("change", async () => {
   };
   drawBackgroundPreview();
   render();
-  setStatus(`已设置背景图：${file.name}`);
+  setStatus(t("backgroundImageSet", { name: file.name }));
 });
 
 controls.background.addEventListener("input", () => {
@@ -325,7 +545,7 @@ controls.background.addEventListener("input", () => {
   drawBackgroundPreview();
   setupScene();
   updateButtonStates();
-  setStatus(`已设置背景色：${settings.background}`);
+  setStatus(t("backgroundColorSet", { color: settings.background }));
 });
 
 overlayFileInput.addEventListener("change", async () => {
@@ -340,11 +560,56 @@ overlayFileInput.addEventListener("change", async () => {
   };
   drawOverlayPreview();
   render();
-  setStatus(`已设置前景图：${file.name}`);
+  setStatus(t("overlaySet", { name: file.name }));
+});
+
+buttons.aspectRatio.addEventListener("click", () => {
+  setAspectMenuOpen(aspectPresetMenu.hidden);
+});
+
+buttons.effect.addEventListener("click", () => {
+  setEffectMenuOpen(effectMenu.hidden);
+});
+
+aspectPresetMenu.querySelectorAll<HTMLButtonElement>("[data-aspect-preset]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const presetId = button.dataset.aspectPreset;
+    if (!presetId) return;
+    setAspectMenuOpen(false);
+    applyAspectPreset(presetId);
+  });
+});
+
+effectMenu.querySelectorAll<HTMLButtonElement>("[data-effect-mode]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.effectMode as EffectMode | undefined;
+    if (!mode) return;
+    setEffectMenuOpen(false);
+    applyEffectMode(mode);
+  });
+});
+
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof Node)) return;
+  if (!buttons.aspectRatio.parentElement?.contains(target)) {
+    setAspectMenuOpen(false);
+  }
+  if (!buttons.effect.parentElement?.contains(target)) {
+    setEffectMenuOpen(false);
+  }
+});
+
+controls.width.addEventListener("input", () => {
+  updateCanvasDimensions("width");
+});
+
+controls.height.addEventListener("input", () => {
+  updateCanvasDimensions("height");
 });
 
 Object.values(controls).forEach((control) => {
-  if (control === controls.background) return;
+  if (control === controls.background || control === controls.width || control === controls.height) return;
   control.addEventListener("input", () => {
     readControls();
     setupScene();
@@ -355,11 +620,17 @@ Object.values(controls).forEach((control) => {
 
 buttons.start.addEventListener("click", () => {
   if (!assets.length) {
-    setStatus("请先上传至少一个图标。");
+    setStatus(t("uploadRequired"));
     return;
   }
 
   startSimulation();
+});
+
+buttons.aspectLock.addEventListener("click", () => {
+  isAspectRatioLocked = !isAspectRatioLocked;
+  lockedAspectRatio = settings.width / settings.height;
+  updateAspectControls();
 });
 
 buttons.reset.addEventListener("click", () => {
@@ -367,7 +638,7 @@ buttons.reset.addEventListener("click", () => {
   hasGeneratedPreview = false;
   setupScene();
   updateButtonStates();
-  setStatus("已重置画面。");
+  setStatus(t("resetDone"));
 });
 
 buttons.clearIcons.addEventListener("click", () => {
@@ -379,7 +650,7 @@ buttons.clearIcons.addEventListener("click", () => {
   drawAssetList();
   setupScene();
   updateButtonStates();
-  setStatus("已清空全部图标。");
+  setStatus(t("clearIconsDone"));
 });
 
 buttons.clearBackground.addEventListener("click", () => {
@@ -388,7 +659,7 @@ buttons.clearBackground.addEventListener("click", () => {
   backgroundFileInput.value = "";
   drawBackgroundPreview();
   render();
-  setStatus("已清除背景图，恢复纯色背景。");
+  setStatus(t("clearBackgroundDone"));
 });
 
 buttons.clearOverlay.addEventListener("click", () => {
@@ -397,7 +668,7 @@ buttons.clearOverlay.addEventListener("click", () => {
   overlayFileInput.value = "";
   drawOverlayPreview();
   render();
-  setStatus("已清除前景图。");
+  setStatus(t("clearOverlayDone"));
 });
 
 buttons.snapshot.addEventListener("click", () => {
@@ -406,7 +677,7 @@ buttons.snapshot.addEventListener("click", () => {
 
 buttons.video.addEventListener("click", async () => {
   if (!assets.length) {
-    setStatus("请先上传至少一个图标。");
+    setStatus(t("uploadRequired"));
     return;
   }
 
@@ -430,11 +701,46 @@ function getElement<T extends HTMLElement>(id: string): T {
   return element as T;
 }
 
+function t(key: keyof (typeof TRANSLATIONS)["zh"], values: Record<string, string | number> = {}) {
+  let message: string = TRANSLATIONS[currentLanguage][key];
+  for (const [name, value] of Object.entries(values)) {
+    message = message.replace(`{${name}}`, String(value));
+  }
+  return message;
+}
+
+function getSystemLanguage(): Language {
+  return navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+function applyLanguage() {
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((element) => {
+    const key = element.dataset.i18n as keyof (typeof TRANSLATIONS)["zh"] | undefined;
+    if (key) element.textContent = t(key);
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((element) => {
+    const key = element.dataset.i18nTitle as keyof (typeof TRANSLATIONS)["zh"] | undefined;
+    if (key) element.title = t(key);
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-i18n-aria-label]").forEach((element) => {
+    const key = element.dataset.i18nAriaLabel as keyof (typeof TRANSLATIONS)["zh"] | undefined;
+    if (key) element.setAttribute("aria-label", t(key));
+  });
+
+  buttons.aspectRatio.textContent = t("size");
+  updateEffectControls();
+  setStatus(t("statusInitial"));
+}
+
 function syncControls() {
   controls.width.value = String(settings.width);
   controls.height.value = String(settings.height);
+  updateAspectControls(selectedAspectPresetId);
   controls.iconHeight.value = String(settings.iconHeight);
   controls.gravity.value = String(settings.gravity);
+  controls.scatter.value = String(settings.scatter);
   controls.friction.value = String(settings.friction);
   controls.restitution.value = String(settings.restitution);
   controls.duration.value = String(settings.duration);
@@ -451,10 +757,11 @@ function syncControls() {
 
 function readControls() {
   settings = {
-    width: clampEvenNumber(controls.width.valueAsNumber, 320, 3840, DEFAULT_SETTINGS.width),
-    height: clampEvenNumber(controls.height.valueAsNumber, 320, 3840, DEFAULT_SETTINGS.height),
+    width: clampInteger(controls.width.valueAsNumber, CANVAS_MIN_SIZE, CANVAS_MAX_SIZE, DEFAULT_SETTINGS.width),
+    height: clampInteger(controls.height.valueAsNumber, CANVAS_MIN_SIZE, CANVAS_MAX_SIZE, DEFAULT_SETTINGS.height),
     iconHeight: clampNumber(controls.iconHeight.valueAsNumber, 32, 420, DEFAULT_SETTINGS.iconHeight),
     gravity: clampNumber(controls.gravity.valueAsNumber, 0.2, 2.4, DEFAULT_SETTINGS.gravity),
+    scatter: clampNumber(controls.scatter.valueAsNumber, 0, 1, DEFAULT_SETTINGS.scatter),
     friction: clampNumber(controls.friction.valueAsNumber, 0, 1, DEFAULT_SETTINGS.friction),
     restitution: clampNumber(controls.restitution.valueAsNumber, 0, 0.8, DEFAULT_SETTINGS.restitution),
     duration: clampNumber(controls.duration.valueAsNumber, 2, 30, DEFAULT_SETTINGS.duration),
@@ -467,6 +774,135 @@ function readControls() {
     shadowOpacity: clampNumber(controls.shadowOpacity.valueAsNumber, 0, 100, DEFAULT_SETTINGS.shadowOpacity),
   };
   updateShadowColorText();
+}
+
+function applyAspectPreset(value: string) {
+  const preset = ASPECT_PRESETS.find((item) => item.id === value);
+  if (!preset) {
+    selectedAspectPresetId = "custom";
+    updateAspectControls();
+    return;
+  }
+
+  settings = {
+    ...settings,
+    width: preset.canvasWidth,
+    height: preset.canvasHeight,
+  };
+  selectedAspectPresetId = value;
+  controls.width.value = String(settings.width);
+  controls.height.value = String(settings.height);
+  lockedAspectRatio = settings.width / settings.height;
+  setupScene();
+  updateButtonStates();
+  updateAspectControls(value);
+  setStatus(t("aspectChanged", { ratio: preset.label }));
+}
+
+function updateCanvasDimensions(changedDimension: "width" | "height") {
+  const changedControl = changedDimension === "width" ? controls.width : controls.height;
+  if (changedControl.value === "") {
+    selectedAspectPresetId = "custom";
+    updateAspectControls();
+    return;
+  }
+
+  if (isAspectRatioLocked) {
+    const dimensions = getLockedCanvasDimensions(changedDimension);
+    controls.width.value = String(dimensions.width);
+    controls.height.value = String(dimensions.height);
+  }
+
+  readControls();
+  selectedAspectPresetId = "custom";
+  if (!isAspectRatioLocked) {
+    lockedAspectRatio = settings.width / settings.height;
+  }
+  setupScene();
+  updateButtonStates();
+  updateAspectControls(selectedAspectPresetId);
+}
+
+function updateAspectControls(selectedPresetId = selectedAspectPresetId) {
+  selectedAspectPresetId = selectedPresetId;
+  buttons.aspectRatio.textContent = t("size");
+  buttons.aspectLock.classList.toggle("isLocked", isAspectRatioLocked);
+  buttons.aspectLock.setAttribute("aria-pressed", String(isAspectRatioLocked));
+}
+
+function setAspectMenuOpen(open: boolean) {
+  aspectPresetMenu.hidden = !open;
+  buttons.aspectRatio.setAttribute("aria-expanded", String(open));
+}
+
+function applyEffectMode(mode: EffectMode) {
+  if (selectedEffectMode === mode) return;
+
+  selectedEffectMode = mode;
+  stopRunner();
+  hasGeneratedPreview = false;
+  setupScene();
+  updateButtonStates();
+  updateEffectControls();
+  setStatus(t("effectChanged", { effect: getEffectLabel(mode) }));
+}
+
+function updateEffectControls() {
+  buttons.effect.textContent = getEffectLabel(selectedEffectMode);
+  gravityRangePanel.classList.remove("isHidden");
+  gravityRangeLabel.textContent = selectedEffectMode === "gravity" ? t("gravity") : t("gatherEntry");
+  scatterRangeLabel.classList.toggle("isHidden", selectedEffectMode !== "gather");
+
+  effectMenu.querySelectorAll<HTMLButtonElement>("[data-effect-mode]").forEach((button) => {
+    const mode = button.dataset.effectMode as EffectMode | undefined;
+    if (!mode) return;
+    button.textContent = getEffectLabel(mode);
+  });
+}
+
+function setEffectMenuOpen(open: boolean) {
+  effectMenu.hidden = !open;
+  buttons.effect.setAttribute("aria-expanded", String(open));
+}
+
+function getEffectLabel(mode: EffectMode) {
+  return mode === "gravity" ? t("gravityEffect") : t("gatherEffect");
+}
+
+function getLockedCanvasDimensions(changedDimension: "width" | "height") {
+  let width = clampNumber(controls.width.valueAsNumber, CANVAS_MIN_SIZE, CANVAS_MAX_SIZE, settings.width);
+  let height = clampNumber(controls.height.valueAsNumber, CANVAS_MIN_SIZE, CANVAS_MAX_SIZE, settings.height);
+
+  if (changedDimension === "width") {
+    height = width / lockedAspectRatio;
+    if (height > CANVAS_MAX_SIZE) {
+      height = CANVAS_MAX_SIZE;
+      width = height * lockedAspectRatio;
+    }
+    if (height < CANVAS_MIN_SIZE) {
+      height = CANVAS_MIN_SIZE;
+      width = height * lockedAspectRatio;
+    }
+  } else {
+    width = height * lockedAspectRatio;
+    if (width > CANVAS_MAX_SIZE) {
+      width = CANVAS_MAX_SIZE;
+      height = width / lockedAspectRatio;
+    }
+    if (width < CANVAS_MIN_SIZE) {
+      width = CANVAS_MIN_SIZE;
+      height = width / lockedAspectRatio;
+    }
+  }
+
+  return normalizeCanvasDimensions(width, height);
+}
+
+function normalizeCanvasDimensions(width: number, height: number) {
+  return {
+    width: clampInteger(width, CANVAS_MIN_SIZE, CANVAS_MAX_SIZE, DEFAULT_SETTINGS.width),
+    height: clampInteger(height, CANVAS_MIN_SIZE, CANVAS_MAX_SIZE, DEFAULT_SETTINGS.height),
+  };
 }
 
 function updateShadowControls() {
@@ -486,8 +922,8 @@ function clampNumber(value: number, min: number, max: number, fallback: number) 
   return Math.min(max, Math.max(min, value));
 }
 
-function clampEvenNumber(value: number, min: number, max: number, fallback: number) {
-  return Math.round(clampNumber(value, min, max, fallback) / 2) * 2;
+function clampInteger(value: number, min: number, max: number, fallback: number) {
+  return Math.round(clampNumber(value, min, max, fallback));
 }
 
 function setupScene() {
@@ -501,18 +937,29 @@ function setupScene() {
   fitPreviewCanvas();
 
   iconBodies = [];
+  gatherElapsedMs = 0;
+  gatherStartTime = 0;
+  gatherBurstApplied = false;
   sideWallsAdded = false;
   floorAdded = false;
-  addSideWalls();
+  if (selectedEffectMode === "gravity") {
+    engine.gravity.y = settings.gravity;
+    addSideWalls();
+  } else {
+    engine.gravity.y = 0;
+  }
   render();
 }
 
 function fitPreviewCanvas() {
-  const availableWidth = stage.clientWidth;
-  const availableHeight = stage.clientHeight;
+  const stageStyles = getComputedStyle(stage);
+  const horizontalPadding = parseFloat(stageStyles.paddingLeft) + parseFloat(stageStyles.paddingRight);
+  const verticalPadding = parseFloat(stageStyles.paddingTop) + parseFloat(stageStyles.paddingBottom);
+  const availableWidth = stage.clientWidth - horizontalPadding;
+  const availableHeight = stage.clientHeight - verticalPadding;
   if (!availableWidth || !availableHeight) return;
 
-  const scale = Math.min(availableWidth / settings.width, availableHeight / settings.height);
+  const scale = Math.min(1, availableWidth / settings.width, availableHeight / settings.height);
   canvas.style.width = `${Math.floor(settings.width * scale)}px`;
   canvas.style.height = `${Math.floor(settings.height * scale)}px`;
 }
@@ -535,6 +982,27 @@ function addSideWalls() {
   sideWallsAdded = true;
 }
 
+function addCanvasBounds() {
+  if (sideWallsAdded && floorAdded) return;
+
+  const wallSize = Math.max(settings.width, settings.height) * 2;
+  const wallOptions: Matter.IChamferableBodyDefinition = {
+    isStatic: true,
+    friction: Math.max(0.05, settings.friction),
+    restitution: Math.max(0.35, settings.restitution),
+  };
+
+  Matter.Composite.add(engine.world, [
+    Matter.Bodies.rectangle(-wallSize / 2, settings.height / 2, wallSize, settings.height + wallSize, wallOptions),
+    Matter.Bodies.rectangle(settings.width + wallSize / 2, settings.height / 2, wallSize, settings.height + wallSize, wallOptions),
+    Matter.Bodies.rectangle(settings.width / 2, -wallSize / 2, settings.width + wallSize, wallSize, wallOptions),
+    Matter.Bodies.rectangle(settings.width / 2, settings.height + wallSize / 2, settings.width + wallSize, wallSize, wallOptions),
+  ]);
+
+  sideWallsAdded = true;
+  floorAdded = true;
+}
+
 function addFloor() {
   if (floorAdded) return;
 
@@ -555,15 +1023,21 @@ function addFloor() {
 
 function startSimulation() {
   setupScene();
-  spawnIcons();
   hasGeneratedPreview = true;
   updateButtonStates();
-  runner = Matter.Runner.create({
-    delta: 1000 / 60,
-    isFixed: true,
-  });
-  Matter.Runner.run(runner, engine);
-  setStatus("正在从画布外向上抛出，随后自由落体堆叠。");
+
+  if (selectedEffectMode === "gravity") {
+    spawnIcons();
+    runner = Matter.Runner.create({
+      delta: 1000 / 60,
+      isFixed: true,
+    });
+    Matter.Runner.run(runner, engine);
+    setStatus(t("simulationStarted"));
+    return;
+  }
+
+  startGatherEffect();
 }
 
 function stopRunner() {
@@ -571,6 +1045,14 @@ function stopRunner() {
     Matter.Runner.stop(runner);
     runner = null;
   }
+}
+
+function startGatherEffect() {
+  spawnGatherBodies();
+  gatherElapsedMs = 0;
+  gatherStartTime = performance.now();
+  gatherBurstApplied = false;
+  setStatus(t("gatherStarted"));
 }
 
 function spawnIcons() {
@@ -642,9 +1124,137 @@ function getIconDimensions(asset: IconAsset) {
   };
 }
 
+function spawnGatherBodies() {
+  const shuffledAssets = shuffleAssets(assets);
+  const center = { x: settings.width / 2, y: settings.height / 2 };
+  const edgeOffset = settings.iconHeight * 2.6;
+  const entrySpeed = 7 + settings.gravity * 11;
+
+  for (let index = 0; index < shuffledAssets.length; index += 1) {
+    const asset = shuffledAssets[index];
+    const dimensions = getIconDimensions(asset);
+    const side = index % 4;
+    const randomX = deterministicRange(index, 23, 0.08, 0.92) * settings.width;
+    const randomY = deterministicRange(index, 29, 0.08, 0.92) * settings.height;
+    const x = side === 0 ? randomX : side === 1 ? settings.width + dimensions.width + edgeOffset : side === 2 ? randomX : -dimensions.width - edgeOffset;
+    const y = side === 0 ? -dimensions.height - edgeOffset : side === 1 ? randomY : side === 2 ? settings.height + dimensions.height + edgeOffset : randomY;
+    const body = Matter.Bodies.rectangle(x, y, dimensions.width, dimensions.height, {
+      friction: Math.min(settings.friction, 0.12),
+      frictionAir: 0.001,
+      restitution: Math.max(0.68, settings.restitution),
+      density: 0.0018,
+      chamfer: { radius: Math.max(4, Math.min(dimensions.width, dimensions.height) * 0.08) },
+      angle: deterministicRange(index, 37, -0.75, 0.75),
+      sleepThreshold: 80,
+    });
+
+    const target = {
+      x: center.x + deterministicRange(index, 59, -settings.iconHeight * 0.18, settings.iconHeight * 0.18),
+      y: center.y + deterministicRange(index, 61, -settings.iconHeight * 0.18, settings.iconHeight * 0.18),
+    };
+    const direction = Matter.Vector.normalise({
+      x: target.x - x,
+      y: target.y - y,
+    });
+    Matter.Body.setVelocity(body, {
+      x: direction.x * deterministicRange(index, 43, entrySpeed * 0.82, entrySpeed * 1.28),
+      y: direction.y * deterministicRange(index, 47, entrySpeed * 0.82, entrySpeed * 1.28),
+    });
+    Matter.Body.setAngularVelocity(body, deterministicRange(index, 53, -0.08, 0.08));
+    Matter.Composite.add(engine.world, body);
+    iconBodies.push({ body, asset, ...dimensions });
+  }
+}
+
+function applyGatherForces() {
+  if (!iconBodies.length) return;
+
+  const center = { x: settings.width / 2, y: settings.height / 2 };
+  const totalMs = settings.duration * 1000;
+  const maxEntryMs = totalMs * 0.55;
+  const targetSpeed = 7 + settings.gravity * 11;
+  const averageDistance =
+    iconBodies.reduce((sum, { body }) => sum + Matter.Vector.magnitude(Matter.Vector.sub(center, body.position)), 0) / iconBodies.length;
+  const collisionRadius = Math.max(settings.iconHeight * 1.25, Math.min(settings.width, settings.height) * 0.11);
+  const centralBodies = iconBodies.filter(({ body }) => Matter.Vector.magnitude(Matter.Vector.sub(center, body.position)) <= collisionRadius).length;
+  const enoughBodiesAtCenter = centralBodies >= Math.max(1, Math.ceil(iconBodies.length * 0.3));
+  const shouldScatter =
+    (enoughBodiesAtCenter && hasGatherCenterCollision(center, collisionRadius * 1.35)) ||
+    averageDistance <= collisionRadius ||
+    gatherElapsedMs >= maxEntryMs;
+
+  if (shouldScatter && !gatherBurstApplied) {
+    scatterGatherBodies(center);
+    return;
+  }
+
+  if (!gatherBurstApplied) {
+    for (const { body } of iconBodies) {
+      const toCenter = Matter.Vector.sub(center, body.position);
+      const distance = Math.max(1, Matter.Vector.magnitude(toCenter));
+      const direction = Matter.Vector.div(toCenter, distance);
+      const currentSpeed = Matter.Vector.magnitude(body.velocity);
+      const speed = currentSpeed > 0.01 ? currentSpeed : targetSpeed;
+      const desiredVelocity = Matter.Vector.mult(direction, clampNumber(speed, targetSpeed * 0.82, targetSpeed * 1.28, targetSpeed));
+      const steeredVelocity = Matter.Vector.add(Matter.Vector.mult(body.velocity, 0.74), Matter.Vector.mult(desiredVelocity, 0.26));
+      Matter.Body.setVelocity(body, steeredVelocity);
+    }
+  }
+}
+
+function hasGatherCenterCollision(center: Matter.Vector, radius: number) {
+  const bodies = iconBodies.map(({ body }) => body);
+
+  for (let index = 0; index < bodies.length; index += 1) {
+    const collisions = Matter.Query.collides(bodies[index], bodies.slice(index + 1));
+    for (const collision of collisions) {
+      const midpoint = Matter.Vector.mult(Matter.Vector.add(collision.bodyA.position, collision.bodyB.position), 0.5);
+      if (Matter.Vector.magnitude(Matter.Vector.sub(center, midpoint)) <= radius) {
+        return true;
+      }
+    }
+  }
+
+  return bodies.length === 1 && Matter.Vector.magnitude(Matter.Vector.sub(center, bodies[0].position)) <= radius;
+}
+
+function scatterGatherBodies(center: Matter.Vector) {
+  if (gatherBurstApplied) return;
+
+  gatherBurstApplied = true;
+  const burstStrength = 9 + settings.scatter * 24 + settings.restitution * 8;
+  for (const { body } of iconBodies) {
+    const fromCenter = Matter.Vector.sub(body.position, center);
+    const fallback = { x: deterministicRange(body.id, 61, -1, 1), y: deterministicRange(body.id, 67, -1, 1) };
+    const direction = Matter.Vector.normalise(Matter.Vector.magnitude(fromCenter) > 0.001 ? fromCenter : fallback);
+    const tangent = { x: -direction.y, y: direction.x };
+    const tangentStrength = deterministicRange(body.id, 73, -settings.scatter * 4, settings.scatter * 4);
+    const outgoingSpeed = Math.max(burstStrength, Matter.Vector.magnitude(body.velocity) * 0.9 + settings.scatter * 10);
+    Matter.Body.setVelocity(body, {
+      x: direction.x * outgoingSpeed + tangent.x * tangentStrength,
+      y: direction.y * outgoingSpeed + tangent.y * tangentStrength,
+    });
+    Matter.Body.setAngularVelocity(body, body.angularVelocity + deterministicRange(body.id, 71, -0.12 - settings.scatter * 0.22, 0.12 + settings.scatter * 0.22));
+  }
+}
+
+function deterministicRange(index: number, salt: number, min: number, max: number) {
+  const value = Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+  const normalized = value - Math.floor(value);
+  return min + normalized * (max - min);
+}
+
 function renderLoop() {
   if (!isRecording) {
-    updateLaunchPhase();
+    if (selectedEffectMode === "gravity") {
+      updateLaunchPhase();
+    } else if (hasGeneratedPreview && gatherStartTime) {
+      gatherElapsedMs = performance.now() - gatherStartTime;
+      for (let step = 0; step < 2; step += 1) {
+        applyGatherForces();
+        Matter.Engine.update(engine, 1000 / 120);
+      }
+    }
     render();
   }
   animationFrame = requestAnimationFrame(renderLoop);
@@ -668,7 +1278,9 @@ function drawBackground() {
     drawCoverImage(backgroundAsset.image);
   }
 
-  drawSubtleFloor();
+  if (selectedEffectMode === "gravity") {
+    drawSubtleFloor();
+  }
 }
 
 function drawCoverImage(image: HTMLImageElement) {
@@ -738,7 +1350,7 @@ async function loadImageFromFile(file: File): Promise<{ image: HTMLImageElement;
     () =>
       new Promise<void>((resolve, reject) => {
         image.onload = () => resolve();
-        image.onerror = () => reject(new Error(`无法加载图片：${file.name}`));
+        image.onerror = () => reject(new Error(t("imageLoadError", { name: file.name })));
       }),
   );
 
@@ -746,7 +1358,7 @@ async function loadImageFromFile(file: File): Promise<{ image: HTMLImageElement;
 }
 
 function drawAssetList() {
-  assetCount.textContent = `已上传(${assets.length})`;
+  assetCount.textContent = t("uploadedCount", { count: assets.length });
   buttons.clearIcons.disabled = assets.length === 0;
 
   if (!assets.length) {
@@ -764,7 +1376,7 @@ function drawAssetList() {
     item.innerHTML = `
       <img alt="" src="${asset.url}" />
       <span>${asset.name}</span>
-      <button type="button" class="removeAssetButton" aria-label="移除 ${asset.name}" data-asset-id="${asset.id}">−</button>
+      <button type="button" class="removeAssetButton" aria-label="${t("remove")} ${asset.name}" data-asset-id="${asset.id}">−</button>
     `;
     assetList.append(item);
   }
@@ -785,13 +1397,13 @@ function drawBackgroundPreview() {
       : `
         <span class="colorSwatch" style="background:${settings.background}"></span>
         <span>${settings.background.toUpperCase()}</span>
-        <button id="clearBackgroundButton" type="button">移除</button>
+        <button id="clearBackgroundButton" type="button">${t("remove")}</button>
       `;
   } else {
     backgroundPreview.innerHTML = `
       <img alt="" src="${backgroundAsset.url}" />
       <span>${backgroundAsset.name}</span>
-      <button id="clearBackgroundButton" type="button">移除</button>
+      <button id="clearBackgroundButton" type="button">${t("remove")}</button>
     `;
   }
 
@@ -810,7 +1422,7 @@ function drawBackgroundPreview() {
     drawBackgroundPreview();
     render();
     updateButtonStates();
-    setStatus("已恢复默认背景色。");
+    setStatus(t("defaultBackgroundRestored"));
   });
 }
 
@@ -821,7 +1433,7 @@ function drawOverlayPreview() {
     overlayPreview.innerHTML = `
       <img alt="" src="${overlayAsset.url}" />
       <span>${overlayAsset.name}</span>
-      <button id="clearOverlayButton" type="button">移除</button>
+      <button id="clearOverlayButton" type="button">${t("remove")}</button>
     `;
   }
 
@@ -838,7 +1450,7 @@ function drawOverlayPreview() {
     drawOverlayPreview();
     render();
     updateButtonStates();
-    setStatus("已清除前景图。");
+    setStatus(t("clearOverlayDone"));
   });
 }
 
@@ -852,7 +1464,7 @@ function removeAsset(assetId: string) {
   drawAssetList();
   setupScene();
   updateButtonStates();
-  setStatus(`已移除图标：${target.name}`);
+  setStatus(t("removedIcon", { name: target.name }));
 }
 
 function cleanupAssets() {
@@ -879,21 +1491,53 @@ function downloadCanvasPng() {
   link.href = canvas.toDataURL("image/png");
   link.download = `icon-fall-${settings.width}x${settings.height}.png`;
   link.click();
-  setStatus("PNG 已导出。");
+  setStatus(t("pngExported"));
+}
+
+function prepareExportAnimation() {
+  setupScene();
+  hasGeneratedPreview = true;
+
+  if (selectedEffectMode === "gravity") {
+    spawnIcons();
+    return;
+  }
+
+  spawnGatherBodies();
+  gatherElapsedMs = 0;
+  gatherBurstApplied = false;
+}
+
+function updateExportFrame(frame: number, frameDuration: number) {
+  if (selectedEffectMode === "gravity") {
+    Matter.Engine.update(engine, frameDuration);
+    updateLaunchPhase();
+    return;
+  }
+
+  gatherElapsedMs = frame * frameDuration;
+  const steps = Math.max(1, Math.ceil(frameDuration / (1000 / 120)));
+  const stepDuration = frameDuration / steps;
+  for (let step = 0; step < steps; step += 1) {
+    gatherElapsedMs = frame * frameDuration + step * stepDuration;
+    applyGatherForces();
+    Matter.Engine.update(engine, stepDuration);
+  }
 }
 
 async function exportVideo() {
   if (isRecording) return;
 
   isRecording = true;
+  setExportProgress(0);
   toggleExportState(true);
-  setStatus("正在准备离线导出。");
+  setStatus(t("preparingExport"));
   await nextFrame();
 
   try {
     const mp4Blob = await exportNativeFrameVideo().catch(async (error) => {
       console.warn(error);
-      setStatus("本地 ffmpeg 不可用，改用浏览器合成。");
+      setStatus(t("localFfmpegFallback"));
       await nextFrame();
       return exportOfflineFrameVideo();
     });
@@ -903,20 +1547,20 @@ async function exportVideo() {
     link.download = `icon-fall-${settings.width}x${settings.height}-${settings.duration}s.mp4`;
     link.click();
     URL.revokeObjectURL(url);
-    setStatus("视频已导出为 MP4。");
+    setStatus(t("videoExported"));
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "视频导出失败。");
+    setStatus(error instanceof Error ? error.message : t("videoExportFailed"));
   } finally {
     isRecording = false;
+    exportProgressPercent = null;
     toggleExportState(false);
   }
 }
 
 async function exportNativeFrameVideo() {
-  setupScene();
-  spawnIcons();
+  prepareExportAnimation();
 
-  setStatus("正在连接本地 ffmpeg。");
+  setStatus(t("connectingFfmpeg"));
   await nextFrame();
 
   const startResponse = await fetch("/api/export/start", { method: "POST" });
@@ -937,8 +1581,7 @@ async function exportNativeFrameVideo() {
 
   try {
     for (let frame = 0; frame < totalFrames; frame += 1) {
-      Matter.Engine.update(engine, frameDuration);
-      updateLaunchPhase();
+      updateExportFrame(frame, frameDuration);
       render();
 
       const frameBlob = await canvasToBlob("image/jpeg", 0.92);
@@ -949,16 +1592,17 @@ async function exportNativeFrameVideo() {
       });
 
       if (!frameResponse.ok) {
-        throw new Error("本地 ffmpeg 帧写入失败。");
+        throw new Error(t("frameWriteFailed"));
       }
 
       if (frame % progressStep === 0) {
-        setStatus(`正在发送视频帧：${Math.round((frame / totalFrames) * 100)}%`);
+        setExportProgress(Math.round((frame / totalFrames) * 100));
         await nextFrame();
       }
     }
 
-    setStatus("本地 ffmpeg 正在合成 MP4。");
+    setExportProgress(100);
+    setStatus(t("nativeComposing"));
     await nextFrame();
 
     const finishResponse = await fetch(`/api/export/${id}/finish`, {
@@ -981,10 +1625,9 @@ async function exportNativeFrameVideo() {
 }
 
 async function exportOfflineFrameVideo() {
-  setupScene();
-  spawnIcons();
+  prepareExportAnimation();
 
-  setStatus(ffmpegLoaded ? "正在准备逐帧生成。" : "正在加载 MP4 合成器，首次导出会稍慢。");
+  setStatus(ffmpegLoaded ? t("preparingFrames") : t("loadingEncoder"));
   await nextFrame();
   const encoder = await getFfmpeg();
   const exportId = Date.now();
@@ -995,12 +1638,11 @@ async function exportOfflineFrameVideo() {
   const progressStep = Math.max(1, Math.round(totalFrames / 100));
 
   try {
-    setStatus("正在逐帧生成视频画面。");
+    setStatus(t("generatingFrames"));
     await nextFrame();
 
     for (let frame = 0; frame < totalFrames; frame += 1) {
-      Matter.Engine.update(engine, frameDuration);
-      updateLaunchPhase();
+      updateExportFrame(frame, frameDuration);
       render();
 
       const frameName = `frame-${exportId}-${String(frame).padStart(6, "0")}.jpg`;
@@ -1009,12 +1651,13 @@ async function exportOfflineFrameVideo() {
       frameNames.push(frameName);
 
       if (frame % progressStep === 0) {
-        setStatus(`正在逐帧生成：${Math.round((frame / totalFrames) * 100)}%`);
+        setExportProgress(Math.round((frame / totalFrames) * 100));
         await nextFrame();
       }
     }
 
-    setStatus("正在合成 MP4。");
+    setExportProgress(100);
+    setStatus(t("composingMp4"));
     await nextFrame();
     await encoder.exec([
       "-framerate",
@@ -1056,7 +1699,7 @@ function canvasToBlob(type: string, quality: number) {
         if (blob) {
           resolve(blob);
         } else {
-          reject(new Error("无法生成视频帧。"));
+          reject(new Error(t("frameGenerationFailed")));
         }
       },
       type,
@@ -1084,8 +1727,11 @@ async function getFfmpeg() {
 function toggleExportState(recording: boolean) {
   isRecording = recording;
   updateButtonStates();
-  recordBadge.textContent = recording ? "导出中" : "待机";
-  recordBadge.classList.toggle("active", recording);
+}
+
+function setExportProgress(percent: number) {
+  exportProgressPercent = Math.max(0, Math.min(100, percent));
+  updateButtonStates();
 }
 
 function updateButtonStates() {
@@ -1101,6 +1747,7 @@ function updateButtonStates() {
   if (buttons.clearOverlay.isConnected) {
     buttons.clearOverlay.disabled = isRecording;
   }
+  buttons.video.textContent = exportProgressPercent === null ? t("exportVideo") : `${t("exportVideo")} ${exportProgressPercent}%`;
 }
 
 function setStatus(message: string) {
